@@ -14,16 +14,16 @@ hero_template <- list(
                    speed = 7, level = 1, blurb = "Balanced and sturdy")
 )
 
-enemies_template <- data.frame(
+enemies_template <- data.frame( 
   name    = c("Slime", "Goblin", "Skeleton", "Cultist", "Stone Golem", "Wraith"), #add a few more, can just generate
   hp      = c(40, 60, 60, 50, 70, 60),
   attack  = c(4, 6, 5, 6, 7, 6), #modify these to match the <= 10 base stats from above
   phys_defense = c(2, 2, 4, 1, 7, 15), #simulating wraith invis with just insanely high physical defense
-  mag_defense = c(1, 2, 2, 5, 3, 7),
+  mag_defense = c(1, 2, 2, 5, 3, 7), 
   speed = c(3, 4, 5, 5, 2, 6),
   xp = c(30, 45, 60, 65, 80, 85),
   stringsAsFactors = FALSE
-)
+) 
 
 boss <- data.frame(
   name = "Ember Dragon",
@@ -45,7 +45,7 @@ moves <- tribble( #move names are placeholders, replace once we know actual move
   "knight",       "shield_bash",    "Shield Bash",     "physical+condition_st",  0.7,
   "knight",       "spear_throw",    "Spear Throw",     "physical",               1.0,
   "mage",         "fireball",       "Fireball",        "magic",                  1.0,
-  "mage",         "ice_shard",      "Ice Shard",       "magic",                  1.0,
+  "mage",         "ice_shard",      "Ice Shard",       "magic",                  1.0,    
   "mage",         "power_boost",    "Power Boost",     "stat",                   0.0,
   "mage",         "sleep_fog",      "Sleep Fog",       "condition_sl",           0.0,
   "assassin",     "backstab",       "Backstab",        "physical",               1.0,
@@ -62,9 +62,9 @@ moves <- tribble( #move names are placeholders, replace once we know actual move
   "Cultist",      "staff_strike",   "Staff Strike",    "physical",               0.5, #im simulating difference between physical and magical with this, easier than making 2 stats
   "Cultist",      "dark_siphon",    "Dark Siphon",     "physical+heal",          1.0,
   "Stone Golem",  "boulder_smash",  "Boulder Smash",   "physical",               1.5,
-  "Stone Golem",  "harden",         "Harden",          "stat",                   0.0,
+  "Stone Golem",  "harden",         "Harden",          "stat",                   0.0,     
   "Wraith",       "chilling_touch", "Chilling Touch",  "physical",               1.8, #higher number for ignore defense ig
-  "Ember Dragon", "rending_claw",   "Rending Claw",    "physical+condition_p",   1.0,
+  "Ember Dragon", "rending_claw",   "Rending Claw",    "physical+condition_p",   1.0,         
   "Ember Dragon", "scorching_br",   "Scorching Breath","physical",               1.3,
   "Ember Dragon", "tail_sweep",     "Tail Sweep",      "physical+condition_st",  1.0,
   "Ember Dragon", "ash_cloud",      "Ash Cloud",       "stat",                   0
@@ -197,7 +197,7 @@ server <- function(input, output, session) {
     log = character(), turn = 0,
     
     # --- DYNAMIC MODIFIERS & BUFFS (Temporary additions/multipliers) ---
-    atk_mod = 0, #gonna treat these like stat stages, with each additional stage changing the multiplier
+    atk_mod = 0, #gonna treat these like stat stages, with each additional stage changing the multiplier 
     int_mod = 0, #probably should max out at +/- 4
     def_mod = 0,
     spd_mod = 0,
@@ -359,11 +359,11 @@ server <- function(input, output, session) {
         return(invisible())
       }
       d <- calc_damage(hero_atk, enemy_pdef, hero_mult, move$power)
-      rv$enemy_hp <- max(0, rv$enemy_hp - d)
+      rv$enemy_hp <- max(0, rv$enemy_hp - d)     
       add_log(hero$name, " uses ", move$label, " on ", enemy$name, " for ", d, " damage.")
       if (crit) add_log("Critical hit! 50% attack boost!")
-    }
-    else if ("magic" %in% move_types) {
+    } 
+    else if ("magic" %in% move_types) { 
       if (runif(1) < enemy_spd / 100) {
         add_log(enemy$name, " dodged ", hero$name, "'s ", move$label, "!")
         return(invisible())
@@ -372,7 +372,7 @@ server <- function(input, output, session) {
       rv$enemy_hp <- max(0, rv$enemy_hp - d)
       add_log(hero$name, " uses ", move$label, " on ", enemy$name, " for ", d, " damage.")
       if (crit) add_log("Critical hit! 50% attack boost!")
-    }
+    } 
     if (rv$enemy_hp <= 0) return(invisible())
     if ("stat" %in% move_types) {
       apply_stat_move(action, hero$name, enemy$name)
@@ -455,7 +455,7 @@ server <- function(input, output, session) {
       rv$hp <- max(0, rv$hp - d)
       add_log(enemy$name, " uses ", enemy_move$label, " on ", hero$name, " for ", d, " damage.")
       if (crit) add_log("Critical hit! 50% attack boost!")
-    }
+    } 
     if (rv$hp <= 0) rv$screen <- "defeat"
     if ("stat" %in% move_types) {
       apply_stat_move(enemy_move$id, hero$name, enemy$name)
@@ -619,7 +619,7 @@ server <- function(input, output, session) {
   output$move_buttons <- renderUI({
     m <- get_moves(rv$hero_key)
     tagList(
-      lapply(seq_len(nrow(m)), function(i) {
+    lapply(seq_len(nrow(m)), function(i) {
         div(class = "move-choice",
             actionButton(paste0("move_", m$id[i]), m$label[i], class = "btn-move btn-primary"),
             div(class = "move-desc", move_descriptions[m$id[i]]))
