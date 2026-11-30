@@ -21,6 +21,7 @@ enemies_template <- data.frame(
   phys_defense = c(2, 2, 4, 1, 7, 15), #simulating wraith invis with just insanely high physical defense
   mag_defense = c(1, 2, 2, 5, 3, 7), 
   speed = c(3, 4, 5, 5, 2, 6),
+  xp = c(30, 45, 60, 65, 80, 85),
   stringsAsFactors = FALSE
 ) 
 
@@ -31,6 +32,7 @@ boss <- data.frame(
   phys_defense = 7,
   mag_defense = 7,
   speed = 7,
+  xp = NA,
   stringsAsFactors = FALSE
 )
 
@@ -96,6 +98,10 @@ calc_damage <- function(attack, defense, mult = 1, power) {
   return (max(1, round(raw)))
 }
 
+calc_xp_needed <- function(level) {
+  return(50 + (level - 1) * 25)
+}
+
 hp_bar <- function(current, max_hp, colour) {
   pct <- max(0, round(100 * current / max_hp))
   pct <- min(100, pct)
@@ -148,6 +154,7 @@ server <- function(input, output, session) {
     screen = "select",   # "select", "battle", "victory", "defeat"
     hero = NULL, hero_key = "", hp = 0, guard = FALSE, wave = NULL,
     enemy_idx = 1, enemy_hp = 0,
+    xp = 0, xp_needed = 50, lvl_picks = 0,
     log = character(),
     
     # --- DYNAMIC MODIFIERS & BUFFS (Temporary additions/multipliers) ---
@@ -262,6 +269,9 @@ server <- function(input, output, session) {
     load_hero(key)
     rv$guard <- FALSE
     rv$enrage <- FALSE
+    rv$xp <- 0
+    rv$xp_needed <- calc_xp_needed(1)
+    rv$lvl_picks <- 0
     clear_statuses()
     grunts <- enemies_template[sample(nrow(enemies_template), 5, replace = TRUE), ]
     rv$wave <- rbind(grunts, boss)
@@ -440,25 +450,67 @@ server <- function(input, output, session) {
     if (rv$hp <= 0) rv$screen <- "defeat"
   }
   
+  next_wave <- function() {
+    hero <- rv$hero
+    clear_statuses(keep_hpoison = TRUE)
+    heal <- round(0.4 * hero$hp)
+    rv$hp <- min(hero$hp, rv$hp + heal)
+    rv$enemy_idx <- rv$enemy_idx + 1
+    rv$enemy_hp <- rv$wave$hp[rv$enemy_idx]
+    
+    rv$atk_mod <- 0; rv$def_mod <- 0; rv$spd_mod <- 0; rv$int_mod <- 0;
+    rv$enemy_atk_mod <- 0; rv$enemy_mdef_mod <- 0; rv$enemy_spd_mod <- 0; rv$enemy_pdef_mod <- 0
+    
+    add_log("You rest and recover ", heal, " HP. Next: ",
+            rv$wave$name[rv$enemy_idx], "!")
+    rv$screen <- "battle"
+  }
+  
   end_wave <- function() {
-    hero  <- rv$hero
     enemy <- rv$wave[rv$enemy_idx, ]
     add_log(enemy$name, " is defeated!")
     
     if (rv$enemy_idx == nrow(rv$wave)) {
       rv$screen <- "victory"
+      return(invisible())
+    }
+    
+    rv$xp <- rv$xp + enemy$xp
+    add_log("Gained ", enemy$xp, " XP!")
+    
+    if (rv$xp >= rv$xp_needed) {
+      rv$xp <- rv$xp - rv$xp_needed
+      rv$hero$level <- rv$hero$level + 1
+      rv$xp_needed <- calc_xp_needed(rv$hero$level)
+      rv$lvl_picks <- 2
+      add_log(rv$hero$name, " reached Level ", rv$hero$level, "!")
+      rv$screen <- "level_up"
     } else {
-      clear_statuses(keep_hpoison = TRUE)
-      heal <- round(0.4 * hero$hp)
-      rv$hp <- min(hero$hp, rv$hp + heal)
-      rv$enemy_idx <- rv$enemy_idx + 1
-      rv$enemy_hp <- rv$wave$hp[rv$enemy_idx]
-      
-      rv$atk_mod <- 0; rv$def_mod <- 0; rv$spd_mod <- 0; rv$int_mod <- 0;
-      rv$enemy_atk_mod <- 0; rv$enemy_mdef_mod <- 0; rv$enemy_spd_mod <- 0; rv$enemy_pdef_mod <- 0
-      
-      add_log("You rest and recover ", heal, " HP. Next: ",
-              rv$wave$name[rv$enemy_idx], "!")
+      next_wave()
+    }
+  }
+  
+  apply_level_up <- function(stat) {
+    if (stat == "hp") {
+      rv$hero$hp <- rv$hero$hp + 15
+      rv$hp <- rv$hp + 15
+      add_log("Max HP increased by 15!")
+    } else {
+      rv$hero[[stat]] <- rv$hero[[stat]] + 2
+      add_log(tools::toTitleCase(stat), " increased by 2!")
+    }
+    
+    rv$lvl_picks <- rv$lvl_picks - 1
+    if (rv$lvl_picks > 0) return(invisible())
+    
+    if (rv$xp >= rv$xp_needed) {
+      rv$xp <- rv$xp - rv$xp_needed
+      rv$hero$level <- rv$hero$level + 1
+      rv$xp_needed <- calc_xp_needed(rv$hero$level)
+      rv$lvl_picks <- 2
+      add_log(rv$hero$name, " reached Level ", rv$hero$level, "!")
+    } else {
+      next_wave()
     }
   }
   
@@ -469,7 +521,7 @@ server <- function(input, output, session) {
     rv$guard <- FALSE
     enemy_spd <- enemy$speed*calc_fraction(rv$enemy_spd_mod)
     hero_spd  <- hero$speed*calc_fraction(rv$spd_mod)
-    enemy_first <- enemy_spd > hero_spd   # ties go to the hero
+    enemy_first <- enemy_spd > hero_spd # ties go to the hero
     
     if (action == "guard") {
       rv$guard <- TRUE
@@ -496,12 +548,14 @@ server <- function(input, output, session) {
       end_wave()
       return(invisible())
     }
-    
   }
   
   observeEvent(input$start, start_game(input$hero_pick))
   lapply(moves$id, function(mid) {
     observeEvent(input[[paste0("move_", mid)]], play_round(mid), ignoreInit = TRUE)
+  })
+  lapply(c("hp", "attack", "intellect", "defense", "speed"), function(st) {
+    observeEvent(input[[paste0("lvl_", st)]], apply_level_up(st), ignoreInit = TRUE)
   })
   observeEvent(input$guard,   play_round("guard"))
   observeEvent(input$restart, rv$screen <- "select")
@@ -540,6 +594,25 @@ server <- function(input, output, session) {
       ))
     }
     
+    if (rv$screen == "level_up") {
+      hero <- rv$hero
+      return(div(class = "card",
+                 h2("Level Up!"),
+                 p(hero$name, " reached ", strong("Level ", hero$level), "!"),
+                 p("Current Stats — HP: ", hero$hp, " | ATK: ", hero$attack,
+                   " | INT: ", hero$intellect, " | DEF: ", hero$defense,
+                   " | SPD: ", hero$speed),
+                 p("Choose a stat to upgrade (", strong(rv$lvl_picks), " remaining):"),
+                 div(style = "margin-top: 15px;",
+                     actionButton("lvl_hp",        "+15 Max HP",   class = "btn-move btn-success"),
+                     actionButton("lvl_attack",    "+2 Attack",    class = "btn-move btn-danger"),
+                     actionButton("lvl_intellect", "+2 Intellect", class = "btn-move btn-primary"),
+                     actionButton("lvl_defense",   "+2 Defense",   class = "btn-move btn-warning"),
+                     actionButton("lvl_speed",     "+2 Speed",     class = "btn-move btn-info")
+                 )
+      ))
+    }
+    
     if (rv$screen == "victory") {
       return(div(class = "card",
                  h2("Victory!"),
@@ -563,11 +636,13 @@ server <- function(input, output, session) {
     enemy <- rv$wave[rv$enemy_idx, ]
     fluidRow(
       column(6, div(class = "card",
-                    h3(hero$name), hp_bar(rv$hp, hero$hp, "#4caf50")
+                    h3(hero$name, " (Lv. ", hero$level, ")"),
+                    hp_bar(rv$hp, hero$hp, "#4caf50", " HP"),
+                    hp_bar(rv$xp, rv$xp_needed, "#3f51b5", " XP")
       )),
       column(6, div(class = "card",
                     h3(enemy$name),
-                    hp_bar(rv$enemy_hp, enemy$hp, "#e53935"),
+                    hp_bar(rv$enemy_hp, enemy$hp, "#e53935", " HP"),
                     p("Enemy ", rv$enemy_idx, " of ", nrow(rv$wave))
       )),
       column(12, div(style = "text-align:center;",
