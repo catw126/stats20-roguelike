@@ -14,16 +14,16 @@ hero_template <- list(
                    speed = 7, level = 1, blurb = "Balanced and sturdy")
 )
 
-enemies_template <- data.frame( 
+enemies_template <- data.frame(
   name    = c("Slime", "Goblin", "Skeleton", "Cultist", "Stone Golem", "Wraith"), #add a few more, can just generate
   hp      = c(40, 60, 60, 50, 70, 60),
   attack  = c(4, 6, 5, 6, 7, 6), #modify these to match the <= 10 base stats from above
   phys_defense = c(2, 2, 4, 1, 7, 15), #simulating wraith invis with just insanely high physical defense
-  mag_defense = c(1, 2, 2, 5, 3, 7), 
+  mag_defense = c(1, 2, 2, 5, 3, 7),
   speed = c(3, 4, 5, 5, 2, 6),
   xp = c(30, 45, 60, 65, 80, 85),
   stringsAsFactors = FALSE
-) 
+)
 
 boss <- data.frame(
   name = "Ember Dragon",
@@ -45,7 +45,7 @@ moves <- tribble( #move names are placeholders, replace once we know actual move
   "knight",       "shield_bash",    "Shield Bash",     "physical+condition_st",  0.7,
   "knight",       "spear_throw",    "Spear Throw",     "physical",               1.0,
   "mage",         "fireball",       "Fireball",        "magic",                  1.0,
-  "mage",         "ice_shard",      "Ice Shard",       "magic",                  1.0,    
+  "mage",         "ice_shard",      "Ice Shard",       "magic",                  1.0,
   "mage",         "power_boost",    "Power Boost",     "stat",                   0.0,
   "mage",         "sleep_fog",      "Sleep Fog",       "condition_sl",           0.0,
   "assassin",     "backstab",       "Backstab",        "physical",               1.0,
@@ -61,10 +61,10 @@ moves <- tribble( #move names are placeholders, replace once we know actual move
   "Skeleton",     "bone_bash",      "Bone Bash",       "physical",               1.2,
   "Cultist",      "staff_strike",   "Staff Strike",    "physical",               0.5, #im simulating difference between physical and magical with this, easier than making 2 stats
   "Cultist",      "dark_siphon",    "Dark Siphon",     "physical+heal",          1.0,
-  "Stone Golem",  "boulder_smash",   "Boulder Smash",   "physical",               1.5,
-  "Stone Golem",  "harden",         "Harden",          "stat",                   0.0,     
+  "Stone Golem",  "boulder_smash",  "Boulder Smash",   "physical",               1.5,
+  "Stone Golem",  "harden",         "Harden",          "stat",                   0.0,
   "Wraith",       "chilling_touch", "Chilling Touch",  "physical",               1.8, #higher number for ignore defense ig
-  "Ember Dragon", "rending_claw",   "Rending Claw",    "physical+condition_p",   1.0,         
+  "Ember Dragon", "rending_claw",   "Rending Claw",    "physical+condition_p",   1.0,
   "Ember Dragon", "scorching_br",   "Scorching Breath","physical",               1.3,
   "Ember Dragon", "tail_sweep",     "Tail Sweep",      "physical+condition_st",  1.0,
   "Ember Dragon", "ash_cloud",      "Ash Cloud",       "stat",                   0
@@ -102,24 +102,42 @@ calc_xp_needed <- function(level) {
   return(50 + (level - 1) * 25)
 }
 
-hp_bar <- function(current, max_hp, colour) {
+hp_bar <- function(current, max_hp, colour, label = " HP") {
   pct <- max(0, round(100 * current / max_hp))
   pct <- min(100, pct)
-  if (pct > 50) {
-    colour <- "#4caf50"
-  } else if (pct > 25) {
-    colour <- "#ffca28"
-  } else {
-    colour <- "#e53935"
+  if (label == " HP" && colour != "#e53935") {
+    if (pct > 50) {
+      colour <- "#4caf50"
+    } else if (pct > 25) {
+      colour <- "#ffca28"
+    } else {
+      colour <- "#e53935"
+    }
   }
   div(class = "bar-outer",
       div(class = "bar-inner",
           style = paste0("width:", pct, "%; background:", colour, ";")),
-      span(class = "bar-label", paste0(max(0, current), " / ", max_hp, " HP")))
+      span(class = "bar-label", paste0(max(0, current), " / ", max_hp, label)))
 }
 
 get_moves <- function(owner) {
   return(moves[moves$owner == owner, ])
+}
+
+stat_badges <- function(values, effects) {
+  lapply(seq_along(values), function(i) {
+    if (values[i] == 0) return(NULL)
+    label <- names(values)[i]
+    amount <- values[i]
+    color <- if (amount > 0) "buff" else "debuff"
+    change <- if (amount > 0) "raised" else "lowered"
+    tags$span(
+      class = paste("status", color),
+      `data-tip` = paste0(label, " ", change, " by ", abs(amount),
+                          " stage(s). ", effects[i]),
+      paste0(label, if (amount > 0) " +" else " ", amount)
+    )
+  })
 }
 
 # ---------- UI ----------
@@ -134,12 +152,33 @@ ui <- fluidPage(
     .bar-inner { height:100%; border-radius:6px; transition: width 0.3s ease; }
     .bar-label { position:absolute; top:0; left:0; right:0; text-align:center;
                  font-size:13px; line-height:22px; }
-    .log { background:#111; border-radius:8px; padding:10px; height:200px;
+    .log { background:#111; border-radius:8px; padding:10px; min-height:90px; max-height:200px;
            overflow-y:auto; font-family: monospace; font-size:13px;
            line-height:1.7; border:1px solid #555; }
     .btn-move { margin:4px; }
-    .move-choice { display:inline-block; vertical-align:top; width:175px; margin:5px; }
-    .move-desc { font-size:12px; color:#ccc; }
+    .move-choice { display:inline-block; vertical-align:top; width:44%; max-width:230px; margin:5px; padding:10px 6px;
+                   background:#343451; border-radius:8px; min-height:86px; }
+    .move-choice .btn { min-width:125px; }
+    .move-desc { font-size:12px; color:#ccc; margin-top:5px; }
+    .action-panel { background:#252540; border-radius:10px; padding:12px;
+                    margin:12px auto; max-width:560px; }
+    .hero-select { max-width:560px; margin:15px auto; text-align:center; }
+    .hero-select .form-group { max-width:300px; margin:0 auto 15px auto; }
+    .stat-item { background:#202039; border-radius:6px; padding:9px; margin:4px 0; }
+    .level-info { color:#c9c9db; margin-bottom:12px; }
+    .status-row { margin:8px 0 2px 0; text-align:center; }
+    .status { display:inline-block; padding:4px 9px; margin:2px;
+              border-radius:5px; font-size:12px; cursor:help; position:relative; }
+    .status:hover::after { content:attr(data-tip); position:absolute; bottom:125%;
+              left:50%; transform:translateX(-50%); width:220px; padding:10px;
+              background:#111; color:white; border:1px solid #777; border-radius:6px;
+              font-size:12px; line-height:1.5; text-align:left; white-space:normal;
+              z-index:100; font-weight:normal; }
+    .poison { background:#5a385e; color:#f5c6f7; }
+    .stun { background:#6b4d20; color:#ffe29a; }
+    .sleep { background:#304d6b; color:#c9e4ff; }
+    .buff { background:#345641; color:#b6edc3; }
+    .debuff { background:#623f53; color:#ffc7d9; }
     h1, h2, h3 { text-align:center; }
   "))),
   titlePanel("Hero Quest"),
@@ -155,10 +194,10 @@ server <- function(input, output, session) {
     hero = NULL, hero_key = "", hp = 0, guard = FALSE, wave = NULL,
     enemy_idx = 1, enemy_hp = 0,
     xp = 0, xp_needed = 50, lvl_picks = 0,
-    log = character(),
+    log = character(), turn = 0,
     
     # --- DYNAMIC MODIFIERS & BUFFS (Temporary additions/multipliers) ---
-    atk_mod = 0, #gonna treat these like stat stages, with each additional stage changing the multiplier 
+    atk_mod = 0, #gonna treat these like stat stages, with each additional stage changing the multiplier
     int_mod = 0, #probably should max out at +/- 4
     def_mod = 0,
     spd_mod = 0,
@@ -256,7 +295,7 @@ server <- function(input, output, session) {
   }
   
   add_log <- function(...) {
-    rv$log <- c(paste0(...), rv$log)   # newest message goes on top
+    rv$log <- c(rv$log, paste0(...))
   }
   
   load_hero <- function(key) {
@@ -281,6 +320,7 @@ server <- function(input, output, session) {
     rv$atk_mod <- 0; rv$def_mod <- 0; rv$spd_mod <- 0; rv$int_mod <- 0;
     rv$enemy_atk_mod <- 0; rv$enemy_mdef_mod <- 0; rv$enemy_spd_mod <- 0; rv$enemy_pdef_mod <- 0;
     rv$log <- paste0("The quest begins! A wild ", rv$wave$name[1], " appears!")
+    rv$turn <- 0
     rv$screen <- "battle"
   }
   
@@ -319,20 +359,20 @@ server <- function(input, output, session) {
         return(invisible())
       }
       d <- calc_damage(hero_atk, enemy_pdef, hero_mult, move$power)
-      rv$enemy_hp <- max(0, rv$enemy_hp - d)     
-      if (crit) add_log("Critical hit! 50% attack boost!")
+      rv$enemy_hp <- max(0, rv$enemy_hp - d)
       add_log(hero$name, " uses ", move$label, " on ", enemy$name, " for ", d, " damage.")
-    } 
-    else if ("magic" %in% move_types) { 
+      if (crit) add_log("Critical hit! 50% attack boost!")
+    }
+    else if ("magic" %in% move_types) {
       if (runif(1) < enemy_spd / 100) {
         add_log(enemy$name, " dodged ", hero$name, "'s ", move$label, "!")
         return(invisible())
       }
       d <- calc_damage(hero_int, enemy_mdef, hero_mult, move$power)
       rv$enemy_hp <- max(0, rv$enemy_hp - d)
-      if (crit) add_log("Critical hit! 50% attack boost!")
       add_log(hero$name, " uses ", move$label, " on ", enemy$name, " for ", d, " damage.")
-    } 
+      if (crit) add_log("Critical hit! 50% attack boost!")
+    }
     if (rv$enemy_hp <= 0) return(invisible())
     if ("stat" %in% move_types) {
       apply_stat_move(action, hero$name, enemy$name)
@@ -413,9 +453,9 @@ server <- function(input, output, session) {
         d <- max(1, round(d / 2))
       }
       rv$hp <- max(0, rv$hp - d)
-      if (crit) add_log("Critical hit! 50% attack boost!")
       add_log(enemy$name, " uses ", enemy_move$label, " on ", hero$name, " for ", d, " damage.")
-    } 
+      if (crit) add_log("Critical hit! 50% attack boost!")
+    }
     if (rv$hp <= 0) rv$screen <- "defeat"
     if ("stat" %in% move_types) {
       apply_stat_move(enemy_move$id, hero$name, enemy$name)
@@ -517,7 +557,8 @@ server <- function(input, output, session) {
   play_round <- function(action) {
     hero <- rv$hero
     enemy <- rv$wave[rv$enemy_idx, ]
-    add_log("--------------------")
+    rv$turn <- rv$turn + 1
+    add_log(paste0("Turn ", rv$turn))
     rv$guard <- FALSE
     enemy_spd <- enemy$speed*calc_fraction(rv$enemy_spd_mod)
     hero_spd  <- hero$speed*calc_fraction(rv$spd_mod)
@@ -566,18 +607,27 @@ server <- function(input, output, session) {
     req(h)
     div(class = "card",
         h3(h$name), p(em(h$blurb)),
-        p("HP: ", h$hp), p("Attack: ", h$attack),
-        p("Intellect: ", h$intellect),
-        p("Defense: ", h$defense), p("Speed: ", h$speed))
+        fluidRow(
+          column(6, div(class = "stat-item", "HP: ", h$hp)),
+          column(6, div(class = "stat-item", "Attack: ", h$attack)),
+          column(6, div(class = "stat-item", "Defense: ", h$defense)),
+          column(6, div(class = "stat-item", "Intellect: ", h$intellect)),
+          column(12, div(class = "stat-item", "Speed: ", h$speed))
+        ))
   })
   
   output$move_buttons <- renderUI({
     m <- get_moves(rv$hero_key)
-    lapply(seq_len(nrow(m)), function(i) {
+    tagList(
+      lapply(seq_len(nrow(m)), function(i) {
+        div(class = "move-choice",
+            actionButton(paste0("move_", m$id[i]), m$label[i], class = "btn-move btn-primary"),
+            div(class = "move-desc", move_descriptions[m$id[i]]))
+      }),
       div(class = "move-choice",
-          actionButton(paste0("move_", m$id[i]), m$label[i], class = "btn-move btn-primary"),
-          div(class = "move-desc", move_descriptions[m$id[i]]))
-    })
+          actionButton("guard", "Guard", class = "btn-move btn-info"),
+          div(class = "move-desc", "Halves the next physical hit this turn"))
+    )
   })
   
   output$screen <- renderUI({
@@ -585,11 +635,12 @@ server <- function(input, output, session) {
     if (rv$screen == "select") {
       return(tagList(
         h2("Choose your hero"),
-        div(style = "text-align:center;",
+        p(style = "text-align:center; color:#bbbdd1;", "Pick a class to begin your quest."),
+        div(class = "hero-select",
             selectInput("hero_pick", "Choose your hero:",
                         choices = names(hero_template)),
             uiOutput("hero_preview"),
-            actionButton("start", "Start quest", class = "btn-primary")
+            actionButton("start", "Start quest", class = "btn-primary btn-lg")
         )
       ))
     }
@@ -602,7 +653,8 @@ server <- function(input, output, session) {
                  p("Current Stats — HP: ", hero$hp, " | ATK: ", hero$attack,
                    " | INT: ", hero$intellect, " | DEF: ", hero$defense,
                    " | SPD: ", hero$speed),
-                 p("Choose a stat to upgrade (", strong(rv$lvl_picks), " remaining):"),
+                 p(class = "level-info", "Pick your upgrades (", strong(rv$lvl_picks), " left)."),
+                 p(class = "level-info", "HP = health | Attack = physical | Intellect = magic | Defense = protection | Speed = dodge"),
                  div(style = "margin-top: 15px;",
                      actionButton("lvl_hp",        "+15 Max HP",   class = "btn-move btn-success"),
                      actionButton("lvl_attack",    "+2 Attack",    class = "btn-move btn-danger"),
@@ -638,25 +690,43 @@ server <- function(input, output, session) {
       column(6, div(class = "card",
                     h3(hero$name, " (Lv. ", hero$level, ")"),
                     hp_bar(rv$hp, hero$hp, "#4caf50", " HP"),
-                    hp_bar(rv$xp, rv$xp_needed, "#3f51b5", " XP")
+                    hp_bar(rv$xp, rv$xp_needed, "#3f51b5", " XP"),
+                    div(class = "status-row",
+                        if (rv$poisoned) tags$span(class = "status poison", `data-tip` = "Poison damage is floor(current HP / 8) when it triggers, potentially after each character's turn.", "Poisoned"),
+                        if (rv$stunned) tags$span(class = "status stun", `data-tip` = "30% chance to lose your action when you try to move.", "Stunned"),
+                        if (rv$sleep) tags$span(class = "status sleep", `data-tip` = "30% chance to wake up when you try to act; otherwise you cannot move.", "Asleep"),
+                        stat_badges(
+                          c(ATK = rv$atk_mod, INT = rv$int_mod, DEF = rv$def_mod, SPD = rv$spd_mod),
+                          c("Affects physical attacks.", "Affects magic attacks.",
+                            "Affects damage taken.", "Affects attack order and dodging.")
+                        ))
       )),
       column(6, div(class = "card",
                     h3(enemy$name),
                     hp_bar(rv$enemy_hp, enemy$hp, "#e53935", " HP"),
+                    div(class = "status-row",
+                        if (rv$enemy_poisoned) tags$span(class = "status poison", `data-tip` = "Poison damage is floor(current HP / 8) when it triggers, potentially after each character's turn.", "Poisoned"),
+                        if (rv$enemy_stunned) tags$span(class = "status stun", `data-tip` = "30% chance to lose an action when trying to move.", "Stunned"),
+                        if (rv$enemy_sleep) tags$span(class = "status sleep", `data-tip` = "30% chance to wake up when trying to act; otherwise cannot move.", "Asleep"),
+                        stat_badges(
+                          c(ATK = rv$enemy_atk_mod, PDEF = rv$enemy_pdef_mod,
+                            MDEF = rv$enemy_mdef_mod, SPD = rv$enemy_spd_mod),
+                          c("Affects physical attacks.", "Affects physical damage taken.",
+                            "Affects magic damage taken.", "Affects attack order and dodging.")
+                        )),
                     p("Enemy ", rv$enemy_idx, " of ", nrow(rv$wave))
       )),
-      column(12, div(style = "text-align:center;",
-                     uiOutput("move_buttons"),
-                     div(class = "move-choice",
-                         actionButton("guard", "Guard", class = "btn-move btn-info"),
-                         div(class = "move-desc", "Halves the next physical hit this turn"))
+      column(12, div(class = "action-panel", style = "text-align:center;",
+                     h4("Choose your action"),
+                     uiOutput("move_buttons")
       )),
-      column(12, h4("Battle log"),
-             div(class = "log", lapply(rv$log, function(m) {
+      column(12, h4("Battle log", tags$small(style = "color:#aaa9c0; font-size:12px; margin-left:10px;", "Recent events (oldest first)")),
+             div(class = "log", lapply(tail(rv$log, 14), function(m) {
                colour <- "#eee"
                if (grepl("Critical hit|stunned|asleep|poisoned", m)) colour <- "#ffca28"
                if (grepl("recovered|recover|rose|healed", m)) colour <- "#81c784"
                if (grepl("dodged|defeated", m)) colour <- "#90caf9"
+               if (grepl("^Turn ", m)) colour <- "#9fa8da"
                div(style = paste0("color:", colour, ";"), m)
              })))
     )
