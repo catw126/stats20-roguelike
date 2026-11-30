@@ -11,9 +11,9 @@ hero_template <- list(
   assassin = list(name = "Assassin", hp = 80, attack = 7, defense = 6, intellect = 4,
                   speed = 9, level = 1, blurb = "Fast and slippery"),
   berserker = list(name = "Berserker", hp = 100, attack = 10, defense = 5, intellect = 2,
-                speed = 7, level = 1, blurb = "Balanced and sturdy")
+                   speed = 7, level = 1, blurb = "Balanced and sturdy")
 )
- 
+
 enemies_template <- data.frame( 
   name    = c("Slime", "Goblin", "Skeleton", "Cultist", "Stone Golem", "Wraith"), #add a few more, can just generate
   hp      = c(40, 60, 60, 50, 70, 60),
@@ -59,7 +59,7 @@ moves <- tribble( #move names are placeholders, replace once we know actual move
   "Skeleton",     "bone_bash",      "Bone Bash",       "physical",               1.2,
   "Cultist",      "staff_strike",   "Staff Strike",    "physical",               0.5, #im simulating difference between physical and magical with this, easier than making 2 stats
   "Cultist",      "dark_siphon",    "Dark Siphon",     "physical+heal",          1.0,
-  "Stone Golem",  "boulder_smash",  "Boulder Smash",   "physical",               1.5,
+  "Stone Golem",  "boulder_smash",   "Boulder Smash",   "physical",               1.5,
   "Stone Golem",  "harden",         "Harden",          "stat",                   0.0,     
   "Wraith",       "chilling_touch", "Chilling Touch",  "physical",               1.8, #higher number for ignore defense ig
   "Ember Dragon", "rending_claw",   "Rending Claw",    "physical+condition_p",   1.0,         
@@ -68,6 +68,22 @@ moves <- tribble( #move names are placeholders, replace once we know actual move
   "Ember Dragon", "ash_cloud",      "Ash Cloud",       "stat",                   0
 )
 
+
+move_descriptions <- c(
+  slash = "Physical attack (1.0x power)",
+  shield_bash = "Weaker attack + stun (0.7x power)",
+  spear_throw = "Physical attack (1.0x power)",
+  fireball = "Magic attack (1.0x power)",
+  ice_shard = "Magic attack (1.0x power)",
+  power_boost = "Raises your intellect",
+  sleep_fog = "Puts the enemy to sleep",
+  backstab = "Physical attack (1.0x power)",
+  shadow_bolt = "Magic attack (1.0x power)",
+  agility = "Raises your speed",
+  frenzy_chop = "Physical attack (1.0x power)",
+  bloodlust_roar = "Lowers enemy attack",
+  body_slam = "Strong physical attack (1.2x power)"
+)
 
 reward_text <- "You claim the Dragon's Hoard: 500 gold and the Ember Crown!"
 
@@ -82,10 +98,18 @@ calc_damage <- function(attack, defense, mult = 1, power) {
 
 hp_bar <- function(current, max_hp, colour) {
   pct <- max(0, round(100 * current / max_hp))
+  pct <- min(100, pct)
+  if (pct > 50) {
+    colour <- "#4caf50"
+  } else if (pct > 25) {
+    colour <- "#ffca28"
+  } else {
+    colour <- "#e53935"
+  }
   div(class = "bar-outer",
       div(class = "bar-inner",
           style = paste0("width:", pct, "%; background:", colour, ";")),
-      span(class = "bar-label", paste0(max(0, current), " / ", max_hp)))
+      span(class = "bar-label", paste0(max(0, current), " / ", max_hp, " HP")))
 }
 
 get_moves <- function(owner) {
@@ -101,12 +125,15 @@ ui <- fluidPage(
             text-align:center; }
     .bar-outer { position:relative; background:#444; border-radius:6px;
                  height:22px; margin:4px 0 10px 0; }
-    .bar-inner { height:100%; border-radius:6px; }
+    .bar-inner { height:100%; border-radius:6px; transition: width 0.3s ease; }
     .bar-label { position:absolute; top:0; left:0; right:0; text-align:center;
                  font-size:13px; line-height:22px; }
     .log { background:#111; border-radius:8px; padding:10px; height:200px;
-           overflow-y:auto; font-family: monospace; font-size:13px; }
+           overflow-y:auto; font-family: monospace; font-size:13px;
+           line-height:1.7; border:1px solid #555; }
     .btn-move { margin:4px; }
+    .move-choice { display:inline-block; vertical-align:top; width:175px; margin:5px; }
+    .move-desc { font-size:12px; color:#ccc; }
     h1, h2, h3 { text-align:center; }
   "))),
   titlePanel("Hero Quest"),
@@ -273,27 +300,27 @@ server <- function(input, output, session) {
     }
     
     if (rv$stunned && runif(1, 0, 1) >= 0.70){
-        add_log(hero$name, " is stunned and cannot move.")
+      add_log(hero$name, " is stunned and cannot move.")
       return(invisible())
     }
     if ("physical" %in% move_types) { #TODO: implement stat boost/lowering moves once those are finalized
       if (runif(1) < enemy_spd / 100) {
-        add_log(enemy$name, " dodges ", hero$name, "'s ", "attack!")
+        add_log(enemy$name, " dodged ", hero$name, "'s ", move$label, "!")
         return(invisible())
       }
       d <- calc_damage(hero_atk, enemy_pdef, hero_mult, move$power)
       rv$enemy_hp <- max(0, rv$enemy_hp - d)     
-      if (crit) add_log("Critical hit!")
+      if (crit) add_log("Critical hit! 50% attack boost!")
       add_log(hero$name, " uses ", move$label, " on ", enemy$name, " for ", d, " damage.")
     } 
     else if ("magic" %in% move_types) { 
       if (runif(1) < enemy_spd / 100) {
-        add_log(enemy$name, " dodges ", hero$name, "'s ", "attack!")
+        add_log(enemy$name, " dodged ", hero$name, "'s ", move$label, "!")
         return(invisible())
       }
       d <- calc_damage(hero_int, enemy_mdef, hero_mult, move$power)
       rv$enemy_hp <- max(0, rv$enemy_hp - d)
-      if (crit) add_log("Critical hit!")
+      if (crit) add_log("Critical hit! 50% attack boost!")
       add_log(hero$name, " uses ", move$label, " on ", enemy$name, " for ", d, " damage.")
     } 
     if (rv$enemy_hp <= 0) return(invisible())
@@ -362,13 +389,13 @@ server <- function(input, output, session) {
       }
     }
     if (rv$enemy_stunned && runif(1, 0, 1) >= 0.70){
-        add_log(enemy$name, " is stunned and cannot move.")
+      add_log(enemy$name, " is stunned and cannot move.")
       return(invisible())
     }
-
+    
     if ("physical" %in% move_types) {
       if (runif(1) < hero_spd / 100) {
-        add_log(hero$name, " dodges ", enemy$name, "'s ", "attack!")
+        add_log(hero$name, " dodged ", enemy$name, "'s ", enemy_move$label, "!")
         return(invisible())
       }
       d <- calc_damage(enemy_atk, hero_def, enemy_mult, enemy_move$power)
@@ -376,7 +403,7 @@ server <- function(input, output, session) {
         d <- max(1, round(d / 2))
       }
       rv$hp <- max(0, rv$hp - d)
-      if (crit) add_log("Critical hit!")
+      if (crit) add_log("Critical hit! 50% attack boost!")
       add_log(enemy$name, " uses ", enemy_move$label, " on ", hero$name, " for ", d, " damage.")
     } 
     if (rv$hp <= 0) rv$screen <- "defeat"
@@ -438,6 +465,7 @@ server <- function(input, output, session) {
   play_round <- function(action) {
     hero <- rv$hero
     enemy <- rv$wave[rv$enemy_idx, ]
+    add_log("--------------------")
     rv$guard <- FALSE
     enemy_spd <- enemy$speed*calc_fraction(rv$enemy_spd_mod)
     hero_spd  <- hero$speed*calc_fraction(rv$spd_mod)
@@ -492,7 +520,9 @@ server <- function(input, output, session) {
   output$move_buttons <- renderUI({
     m <- get_moves(rv$hero_key)
     lapply(seq_len(nrow(m)), function(i) {
-      actionButton(paste0("move_", m$id[i]), m$label[i], class = "btn-move btn-primary")
+      div(class = "move-choice",
+          actionButton(paste0("move_", m$id[i]), m$label[i], class = "btn-move btn-primary"),
+          div(class = "move-desc", move_descriptions[m$id[i]]))
     })
   })
   
@@ -542,10 +572,18 @@ server <- function(input, output, session) {
       )),
       column(12, div(style = "text-align:center;",
                      uiOutput("move_buttons"),
-                     actionButton("guard", "Guard", class = "btn-move btn-info")
+                     div(class = "move-choice",
+                         actionButton("guard", "Guard", class = "btn-move btn-info"),
+                         div(class = "move-desc", "Halves the next physical hit this turn"))
       )),
       column(12, h4("Battle log"),
-             div(class = "log", lapply(rv$log, function(m) div(m))))
+             div(class = "log", lapply(rv$log, function(m) {
+               colour <- "#eee"
+               if (grepl("Critical hit|stunned|asleep|poisoned", m)) colour <- "#ffca28"
+               if (grepl("recovered|recover|rose|healed", m)) colour <- "#81c784"
+               if (grepl("dodged|defeated", m)) colour <- "#90caf9"
+               div(style = paste0("color:", colour, ";"), m)
+             })))
     )
   })
 }
