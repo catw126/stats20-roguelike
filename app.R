@@ -15,28 +15,31 @@ hero_template <- list(
 )
 
 enemies_template <- data.frame( 
-  name         = c("Slime", "Goblin", "Skeleton", "Cultist", "Stone Golem", "Wraith"),
-  hp           = c(40, 60, 60, 50, 70, 60),
-  attack       = c(4, 6, 5, 6, 7, 6),
-  phys_defense = c(2, 2, 4, 1, 7, 15),
-  mag_defense  = c(1, 2, 2, 5, 3, 7), 
-  speed        = c(3, 4, 5, 5, 2, 6),
-  xp           = c(30, 45, 60, 65, 80, 85),
+  name    = c("Slime", "Goblin", "Skeleton", "Cultist", "Stone Golem", "Wraith"), #add a few more, can just generate
+  hp      = c(40, 60, 60, 50, 70, 60),
+  attack  = c(4, 6, 5, 6, 7, 6), #modify these to match the <= 10 base stats from above
+  phys_defense = c(2, 2, 4, 1, 7, 15), #simulating wraith invis with just insanely high physical defense
+  mag_defense = c(1, 2, 2, 5, 3, 7), 
+  speed = c(3, 4, 5, 5, 2, 6),
+  xp = c(30, 45, 60, 65, 80, 85),
   stringsAsFactors = FALSE
 ) 
 
 boss <- data.frame(
-  name         = "Ember Dragon",
-  hp           = 120,
-  attack       = 9,
+  name = "Ember Dragon",
+  hp = 120,
+  attack = 9,
   phys_defense = 7,
-  mag_defense  = 7,
-  speed        = 7,
-  xp           = NA,
+  mag_defense = 7,
+  speed = 7,
+  xp = NA,
   stringsAsFactors = FALSE
 )
 
-moves <- tribble(
+#TODO: implement a way to randomize the grunt waves per run, but keeping corresponding stats for the same enemy intact
+#maybe create a function that creates a vector of enemy names by randomly sampling the set of names (excluding boss)
+
+moves <- tribble( #move names are placeholders, replace once we know actual moves
   ~owner,         ~id,              ~label,            ~type,                    ~power,
   "knight",       "slash",          "Slash",           "physical",               1.0,
   "knight",       "shield_bash",    "Shield Bash",     "physical+condition_st",  0.7,
@@ -56,16 +59,17 @@ moves <- tribble(
   "Goblin",       "cowards_ret",    "Coward's Retreat","stat+heal",              0.0,
   "Goblin",       "rusty_shiv",     "Rusty Shiv",      "physical",               1.0,
   "Skeleton",     "bone_bash",      "Bone Bash",       "physical",               1.2,
-  "Cultist",      "staff_strike",   "Staff Strike",    "physical",               0.5,
+  "Cultist",      "staff_strike",   "Staff Strike",    "physical",               0.5, #im simulating difference between physical and magical with this, easier than making 2 stats
   "Cultist",      "dark_siphon",    "Dark Siphon",     "physical+heal",          1.0,
   "Stone Golem",  "boulder_smash",  "Boulder Smash",   "physical",               1.5,
   "Stone Golem",  "harden",         "Harden",          "stat",                   0.0,     
-  "Wraith",       "chilling_touch", "Chilling Touch",  "physical",               1.8,
+  "Wraith",       "chilling_touch", "Chilling Touch",  "physical",               1.8, #higher number for ignore defense ig
   "Ember Dragon", "rending_claw",   "Rending Claw",    "physical+condition_p",   1.0,         
   "Ember Dragon", "scorching_br",   "Scorching Breath","physical",               1.3,
   "Ember Dragon", "tail_sweep",     "Tail Sweep",      "physical+condition_st",  1.0,
   "Ember Dragon", "ash_cloud",      "Ash Cloud",       "stat",                   0
 )
+
 
 reward_text <- "You claim the Dragon's Hoard: 500 gold and the Ember Crown!"
 
@@ -73,7 +77,7 @@ reward_text <- "You claim the Dragon's Hoard: 500 gold and the Ember Crown!"
 
 calc_damage <- function(attack, defense, mult = 1, power) {
   stopifnot(is.numeric(attack), is.numeric(defense), is.numeric(mult))
-  a <- attack * mult * power
+  a <- attack * mult * power #1 for normal, 1.5 for crit if we do that
   raw <- a * (10/(10 + defense)) * runif(1, 0.8, 1.2)
   return (max(1, round(raw)))
 }
@@ -82,12 +86,12 @@ calc_xp_needed <- function(level) {
   return(50 + (level - 1) * 25)
 }
 
-hp_bar <- function(current, max_hp, colour, label_suffix = "") {
-  pct <- max(0, min(100, round(100 * current / max_hp)))
+hp_bar <- function(current, max_hp, colour) {
+  pct <- max(0, round(100 * current / max_hp))
   div(class = "bar-outer",
       div(class = "bar-inner",
           style = paste0("width:", pct, "%; background:", colour, ";")),
-      span(class = "bar-label", paste0(max(0, current), " / ", max_hp, label_suffix)))
+      span(class = "bar-label", paste0(max(0, current), " / ", max_hp)))
 }
 
 get_moves <- function(owner) {
@@ -120,15 +124,15 @@ ui <- fluidPage(
 server <- function(input, output, session) {
   
   rv <- reactiveValues(
-    screen = "select",   # "select", "battle", "level_up", "victory", "defeat"
+    screen = "select",   # "select", "battle", "victory", "defeat"
     hero = NULL, hero_key = "", hp = 0, guard = FALSE, wave = NULL,
     enemy_idx = 1, enemy_hp = 0,
     xp = 0, xp_needed = 50, lvl_picks = 0,
     log = character(),
     
-    # --- DYNAMIC MODIFIERS & BUFFS ---
-    atk_mod = 0,
-    int_mod = 0,
+    # --- DYNAMIC MODIFIERS & BUFFS (Temporary additions/multipliers) ---
+    atk_mod = 0, #gonna treat these like stat stages, with each additional stage changing the multiplier 
+    int_mod = 0, #probably should max out at +/- 4
     def_mod = 0,
     spd_mod = 0,
     
@@ -140,7 +144,7 @@ server <- function(input, output, session) {
     # --- STATUS FLAGS ---
     poisoned = FALSE,
     stunned = FALSE,
-    sleep = FALSE,
+    sleep = FALSE, #can add more status effects if we feel like it but this is base list
     
     enemy_poisoned = FALSE,
     enemy_stunned = FALSE,
@@ -225,7 +229,7 @@ server <- function(input, output, session) {
   }
   
   add_log <- function(...) {
-    rv$log <- c(paste0(...), rv$log)
+    rv$log <- c(paste0(...), rv$log)   # newest message goes on top
   }
   
   load_hero <- function(key) {
@@ -265,7 +269,7 @@ server <- function(input, output, session) {
     move_types <- strsplit(move$type, "+", fixed = TRUE)[[1]]
     d <- 0
     
-    hero_mult <- if (runif(1, 0, 1) >= 0.80) 1.5 else 1
+    hero_mult <- if (runif(1, 0, 1) >= 0.80) 1.5 else 1 #Crit chance, do we want to put that in log text?
     crit <- if (hero_mult == 1.5) TRUE else FALSE
     
     if (rv$sleep) {
@@ -282,7 +286,7 @@ server <- function(input, output, session) {
       add_log(hero$name, " is stunned and cannot move.")
       return(invisible())
     }
-    if ("physical" %in% move_types) {
+    if ("physical" %in% move_types) { #TODO: implement stat boost/lowering moves once those are finalized
       if (runif(1) < enemy_spd / 100) {
         add_log(enemy$name, " dodges ", hero$name, "'s ", "attack!")
         return(invisible())
@@ -489,7 +493,7 @@ server <- function(input, output, session) {
     rv$guard <- FALSE
     enemy_spd <- enemy$speed*calc_fraction(rv$enemy_spd_mod)
     hero_spd  <- hero$speed*calc_fraction(rv$spd_mod)
-    enemy_first <- enemy_spd > hero_spd
+    enemy_first <- enemy_spd > hero_spd # ties go to the hero
     
     if (action == "guard") {
       rv$guard <- TRUE
