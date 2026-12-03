@@ -545,7 +545,7 @@ server <- function(input, output, session) {
     rv$atk_mod <- 0; rv$def_mod <- 0; rv$spd_mod <- 0; rv$int_mod <- 0;
     rv$enemy_atk_mod <- 0; rv$enemy_mdef_mod <- 0; rv$enemy_spd_mod <- 0; rv$enemy_pdef_mod <- 0
     
-    add_log("You rest and recover ", heal, " HP. Next: ",
+    add_log("You rest and recover ", heal, " HP. Next enemy: ",
             rv$wave$name[rv$enemy_idx], "!")
     rv$screen <- "battle"
   }
