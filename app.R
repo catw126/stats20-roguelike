@@ -5,17 +5,21 @@ library(tidyverse)
 # ---------- GAME DATA (edit these to tweak the game) ----------
 hero_template <- list(
   knight = list(name = "Knight", hp = 110, attack = 6, defense = 9, intellect = 4,
-                speed = 5, level = 1, blurb = "Tough and steady."),
+                speed = 5, level = 1, blurb = "A tough and steady warrior dedicated to serving the kingdom.
+                Able to absorb punishing blows and strike back with heavy physical attacks."),
   mage   = list(name = "Mage", hp = 85, attack = 2, defense = 4, intellect = 10,
-                speed = 6, level = 1, blurb = "Smart and focused."),
+                speed = 6, level = 1, blurb = "A scholarly academic attuned to the powers of the arcane.
+                Not very durable, but can mow down enemies with powerful magic attacks."),
   assassin = list(name = "Assassin", hp = 80, attack = 7, defense = 6, intellect = 4,
-                  speed = 9, level = 1, blurb = "Fast and slippery"),
+                  speed = 9, level = 1, blurb = "A swift and deadly rogue from the capital city's underground.
+                Relies on speed and both physical and magic attacks to eviscerate foes."),
   berserker = list(name = "Berserker", hp = 100, attack = 10, defense = 5, intellect = 2,
-                   speed = 7, level = 1, blurb = "Balanced and sturdy")
+                   speed = 7, level = 1, blurb = "A ferocious combatant who fights for the thrill of the hunt.
+                Utilizes intimidation and overwhelming physical power to shred through monsters.")
 )
 
 enemies_template <- data.frame( 
-  name    = c("Slime", "Goblin", "Skeleton", "Cultist", "Stone Golem", "Wraith"), #add a few more, can just generate
+  name    = c("Slime", "Goblin", "Skeleton", "Cultist", "Stone Golem", "Wraith"), #maybe add a few more?
   hp      = c(40, 60, 60, 50, 70, 60),
   attack  = c(4, 6, 5, 6, 7, 6), #modify these to match the <= 10 base stats from above
   phys_defense = c(2, 2, 4, 1, 7, 15), #simulating wraith invis with just insanely high physical defense
@@ -87,7 +91,10 @@ move_descriptions <- c(
   body_slam = "Strong physical attack (1.2x power)"
 )
 
-reward_text <- "You claim the Dragon's Hoard: 500 gold and the Ember Crown!"
+story_intro <- paste(
+  "Professor Sparks has caught you sleeping in class and banished your soul to the fantasy realm as part of a massive experiment in probability!",
+  "Pick a hero, survive five randomized floors, and slay the Ember Dragon to return to the real world."
+)
 
 # ---------- HELPER FUNCTIONS (plain R, no Shiny needed) ----------
 
@@ -181,6 +188,43 @@ ui <- fluidPage(
     .debuff { background:#623f53; color:#ffc7d9; }
     h1, h2, h3 { text-align:center; }
   "))),
+  tags$head(tags$style(HTML("
+    #intro-overlay {
+      position: fixed;
+      inset: 0;
+      background-color: #000000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      animation: overlayFadeOut 1s ease-in-out 6.5s forwards;
+    }
+
+    #intro-content {
+      max-width: 600px;
+      padding: 0 30px;
+      text-align: center;
+      opacity: 0;
+      animation: textFadeInOut 6.5s ease-in-out forwards;
+    }
+
+    @keyframes textFadeInOut {
+      0%   { opacity: 0; }
+      15%  { opacity: 1; }  /* Fades in over ~1s */
+      80%  { opacity: 1; }  /* Stays readable for ~4.2s */
+      100% { opacity: 0; }  /* Fades back to black */
+    }
+
+    @keyframes overlayFadeOut {
+      0%   { opacity: 1; visibility: visible; }
+      100% { opacity: 0; visibility: hidden; pointer-events: none; }
+    }
+  "))),
+  div(id = "intro-overlay",
+      div(id = "intro-content",
+          p(style = "font-size:50px; color:#ffca28; margin-bottom:18px;", "Hero Quest"),
+          p(style = "font-size:24px; line-height:1.7; color:#e0e2f0;", story_intro)
+      )),
   titlePanel("Hero Quest"),
   uiOutput("screen")
 )
@@ -501,7 +545,7 @@ server <- function(input, output, session) {
     rv$atk_mod <- 0; rv$def_mod <- 0; rv$spd_mod <- 0; rv$int_mod <- 0;
     rv$enemy_atk_mod <- 0; rv$enemy_mdef_mod <- 0; rv$enemy_spd_mod <- 0; rv$enemy_pdef_mod <- 0
     
-    add_log("You rest and recover ", heal, " HP. Next: ",
+    add_log("You rest and recover ", heal, " HP. Next enemy: ",
             rv$wave$name[rv$enemy_idx], "!")
     rv$screen <- "battle"
   }
@@ -606,7 +650,7 @@ server <- function(input, output, session) {
     h <- hero_template[[input$hero_pick]]
     req(h)
     div(class = "card",
-        h3(h$name), p(em(h$blurb)),
+        h3(h$name), p(style = "margin: 10px 8px 16px 8px;", em(h$blurb)),
         fluidRow(
           column(6, div(class = "stat-item", "HP: ", h$hp)),
           column(6, div(class = "stat-item", "Attack: ", h$attack)),
@@ -619,14 +663,14 @@ server <- function(input, output, session) {
   output$move_buttons <- renderUI({
     m <- get_moves(rv$hero_key)
     tagList(
-    lapply(seq_len(nrow(m)), function(i) {
+      lapply(seq_len(nrow(m)), function(i) {
         div(class = "move-choice",
             actionButton(paste0("move_", m$id[i]), m$label[i], class = "btn-move btn-primary"),
             div(class = "move-desc", move_descriptions[m$id[i]]))
       }),
       div(class = "move-choice",
           actionButton("guard", "Guard", class = "btn-move btn-info"),
-          div(class = "move-desc", "Halves the next physical hit this turn"))
+          div(class = "move-desc", "Halves the next hit this turn"))
     )
   })
   
@@ -637,7 +681,7 @@ server <- function(input, output, session) {
         h2("Choose your hero"),
         p(style = "text-align:center; color:#bbbdd1;", "Pick a class to begin your quest."),
         div(class = "hero-select",
-            selectInput("hero_pick", "Choose your hero:",
+            selectInput("hero_pick", "List of heroes:",
                         choices = names(hero_template)),
             uiOutput("hero_preview"),
             actionButton("start", "Start quest", class = "btn-primary btn-lg")
@@ -669,8 +713,9 @@ server <- function(input, output, session) {
       return(div(class = "card",
                  h2("Victory!"),
                  p("The ", strong(rv$wave$name[nrow(rv$wave)]), " has fallen."),
-                 h3(reward_text),
-                 p("The quest is complete. Thanks for playing!"),
+                 p("You wake up in Professor Sparks’ office as he finishes jotting something down."),
+                 p("He hands you a slip worth 2 points of extra credit before walking away."),
+                 h3("Thanks for playing!"),
                  actionButton("restart", "Play again", class = "btn-success")
       ))
     }
@@ -678,7 +723,8 @@ server <- function(input, output, session) {
     if (rv$screen == "defeat") {
       return(div(class = "card",
                  h2("Defeated..."),
-                 p("Your hero has fallen on the quest. Game over."),
+                 p("Your hero falls, and you hear a booming voice echoing from the sky:"),
+                 p("“Insufficient sample size. Run the trial again.”"),
                  actionButton("restart", "Try again", class = "btn-danger")
       ))
     }
