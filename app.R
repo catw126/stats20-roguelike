@@ -1,8 +1,8 @@
 library(shiny)
 library(tidyverse)
 
+#Game outline
 
-# ---------- GAME DATA (edit these to tweak the game) ----------
 hero_template <- list(
   knight = list(name = "Knight", hp = 110, attack = 6, defense = 9, intellect = 4,
                 speed = 5, level = 1, blurb = "A tough and steady warrior dedicated to serving the kingdom.
@@ -96,7 +96,7 @@ story_intro <- paste(
   "Pick a hero, survive five randomized floors, and slay the Ember Dragon to return to the real world."
 )
 
-# ---------- HELPER FUNCTIONS (plain R, no Shiny needed) ----------
+#In-game functions
 
 calc_damage <- function(attack, defense, mult = 1, power) {
   stopifnot(is.numeric(attack), is.numeric(defense), is.numeric(mult))
