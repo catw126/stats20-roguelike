@@ -670,7 +670,7 @@ server <- function(input, output, session) {
       }),
       div(class = "move-choice",
           actionButton("guard", "Guard", class = "btn-move btn-info"),
-          div(class = "move-desc", "Halves the next physical hit this turn"))
+          div(class = "move-desc", "Halves the next hit this turn"))
     )
   })
   
