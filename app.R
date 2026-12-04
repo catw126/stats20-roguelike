@@ -984,6 +984,8 @@ server <- function(input, output, session) {
                    She casts her loving spell sending you back to Professor Spark's office in Boelter Hall."),
                  p("As Professor Sparks scores an A+ on your final, he sees you and the queen and the princess holding hands. He faints."),
                  h3("Thanks for playing!"),
+                 uiOutput("run_stats"),                     
+                 plotOutput("run_plot", height = "280px"),
                  actionButton("restart", "Play again", class = "btn-success")
       ))
     }
@@ -993,6 +995,8 @@ server <- function(input, output, session) {
                  h2("Defeated..."),
                  p("Sorry. You lost. Fortunately, the graceful goddess revived your soul. She shouted from the sky:"),
                  p("“Insufficient sample size. Run the trial again.”"),
+                 uiOutput("run_stats"),
+                 plotOutput("run_plot", height = "280px"),
                  actionButton("restart", "Try again", class = "btn-danger")
       ))
     }
