@@ -842,6 +842,50 @@ server <- function(input, output, session) {
   })
   observeEvent(input$leave_shop, next_wave())
   observeEvent(input$restart, rv$screen <- "select")
+
+  
+# Run stats summary/graph
+  output$run_stats <- renderUI({
+    req(rv$hero)
+    hits       <- get_hits(rv$log, rv$hero$name)
+    my_hits    <- filter(hits, hero_attacked)
+    enemy_hits <- filter(hits, !hero_attacked)
+    my_crits    <- sum(my_hits$crit)
+    enemy_crits <- sum(enemy_hits$crit)
+
+    div(style = "margin: 15px auto; max-width: 560px;",
+        h3("Run Summary"),
+        div(class = "stat-item", "Turns: ", rv$turn),
+        div(class = "stat-item", "Damage dealt: ", sum(my_hits$damage),
+            " | Damage taken: ", sum(enemy_hits$damage)),
+        div(class = "stat-item", "Your crits: ", my_crits, " of ", nrow(my_hits),
+            " hits (coded chance: 20%)", br(), em(luck_message(my_crits, nrow(my_hits)))),
+        div(class = "stat-item", "Enemy crits: ", enemy_crits, " of ", nrow(enemy_hits),
+            " hits (coded chance: 20%)"),
+        p(style = "font-size:12px; color:#aaa;",
+          "Damage counts direct hits only (poison isn't logged with a number).")
+    )
+  })
+
+  output$run_plot <- renderPlot({
+    req(rv$hero)
+    hits <- get_hits(rv$log, rv$hero$name)
+    req(nrow(hits) > 0)
+
+    hits <- hits %>%
+      mutate(who = if_else(hero_attacked, "Dealt", "Taken")) %>%
+      group_by(who) %>%
+      mutate(total = cumsum(damage))  # running total of damage for each side
+
+    ggplot(hits, aes(x = turn, y = total, colour = who)) +
+      geom_step(linewidth = 1.2) +
+      scale_colour_manual(values = c(Dealt = "#4caf50", Taken = "#e53935")) +
+      labs(title = "Damage over the run", x = "Turn", y = "Total damage so far", colour = NULL) +
+      theme_minimal(base_size = 14) +
+      theme(plot.background = element_rect(fill = "#2b2b4a", colour = NA),
+            text = element_text(colour = "white"))
+  }, bg = "#2b2b4a")
+
   
   # --- Screens ---
   output$hero_preview <- renderUI({
