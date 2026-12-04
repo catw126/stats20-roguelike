@@ -859,7 +859,7 @@ server <- function(input, output, session) {
         div(class = "stat-item", "Damage dealt: ", sum(my_hits$damage),
             " | Damage taken: ", sum(enemy_hits$damage)),
         div(class = "stat-item", "Your crits: ", my_crits, " of ", nrow(my_hits),
-            " hits (coded chance: 20%)", br(), em(luck_message(my_crits, nrow(my_hits)))),
+            " hits (coded chance: 20%)", br(), em(lucky(my_crits, nrow(my_hits)))),
         div(class = "stat-item", "Enemy crits: ", enemy_crits, " of ", nrow(enemy_hits),
             " hits (coded chance: 20%)"),
         p(style = "font-size:12px; color:#aaa;",
