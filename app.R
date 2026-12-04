@@ -111,7 +111,7 @@ items <- data.frame(
 )
 
 story_intro <- paste(
-  ""Dear Hero, after saving Professor Sparks, you were hit by an oncoming truck. Fortunately, a goddess saved your soul and grants you a quest to save her world and rescue the sleeping queen and princess from the Ember Dragon king",
+  "Dear Hero, after saving Professor Sparks, you were hit by an oncoming truck. Fortunately, a goddess saved your soul and grants you a quest to save her world and rescue the sleeping queen and princess from the Ember Dragon king",
   "Pick a hero, eliminate five enemies, and slay the Ember Dragon to save our world."
 )
 
@@ -128,21 +128,21 @@ calc_xp_needed <- function(level) {
   return(50 + (level - 1) * 25)
 }
 
-hp_bar <- function(current, max_hp, colour, label = " HP") {
+hp_bar <- function(current, max_hp, color, label = " HP") {
   pct <- max(0, round(100 * current / max_hp))
   pct <- min(100, pct)
-  if (label == " HP" && colour != "#e53935") {
+  if (label == " HP" && color != "#e53935") {
     if (pct > 50) {
-      colour <- "#4caf50"
+      color <- "#4caf50"
     } else if (pct > 25) {
-      colour <- "#ffca28"
+      color <- "#ffca28"
     } else {
-      colour <- "#e53935"
+      color <- "#e53935"
     }
   }
   div(class = "bar-outer",
       div(class = "bar-inner",
-          style = paste0("width:", pct, "%; background:", colour, ";")),
+          style = paste0("width:", pct, "%; background:", color, ";")),
       span(class = "bar-label", paste0(max(0, current), " / ", max_hp, label)))
 }
 
