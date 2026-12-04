@@ -111,8 +111,8 @@ items <- data.frame(
 )
 
 story_intro <- paste(
-  "Professor Sparks has caught you sleeping in class and banished your soul to the fantasy realm as part of a massive experiment in probability!",
-  "Pick a hero, survive five randomized floors, and slay the Ember Dragon to return to the real world."
+  ""Dear Hero, after saving Professor Sparks, you were hit by an oncoming truck. Fortunately, a goddess saved your soul and grants you a quest to save her world and rescue the sleeping queen and princess from the Ember Dragon king",
+  "Pick a hero, eliminate five enemies, and slay the Ember Dragon to save our world."
 )
 
 #In-game functions
@@ -851,7 +851,7 @@ server <- function(input, output, session) {
     if (rv$screen == "level_up") {
       hero <- rv$hero
       return(div(class = "card",
-                 h2("Level Up!"),
+                 h2("Level Up! The goddess blesses you with upgrades."),
                  p(hero$name, " reached ", strong("Level ", hero$level), "!"),
                  p("Current Stats — HP: ", hero$hp, " | ATK: ", hero$attack,
                    " | INT: ", hero$intellect, " | DEF: ", hero$defense,
@@ -892,8 +892,9 @@ server <- function(input, output, session) {
       return(div(class = "card",
                  h2("Victory!"),
                  p("The ", strong(rv$wave$name[nrow(rv$wave)]), " has fallen."),
-                 p("You wake up in Professor Sparks’ office as he finishes jotting something down."),
-                 p("He hands you a slip worth 2 points of extra credit before walking away."),
+                 p("Congralutaions, fellow hero. This world is freed from the tyranny of the Ember Dragon. The Queen and Princess has awakened and has fallen in love with you.
+                   She casts her loving spell sending you back to Professor Spark's office in Boelter Hall."),
+                 p("As Professor Sparks scores an A+ on your final, he sees you and the queen and the princess holding hands. He faints."),
                  h3("Thanks for playing!"),
                  actionButton("restart", "Play again", class = "btn-success")
       ))
@@ -902,7 +903,7 @@ server <- function(input, output, session) {
     if (rv$screen == "defeat") {
       return(div(class = "card",
                  h2("Defeated..."),
-                 p("Your hero falls, and you hear a booming voice echoing from the sky:"),
+                 p("Sorry. You lost. Fortunately, the graceful goddess revived your soul. She shouted from the sky:"),
                  p("“Insufficient sample size. Run the trial again.”"),
                  actionButton("restart", "Try again", class = "btn-danger")
       ))
