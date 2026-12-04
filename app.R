@@ -166,6 +166,50 @@ stat_badges <- function(values, effects) {
   })
 }
 
+# Run summary stat tracking:
+
+# Makes a table from the battle log
+get_hits <- function(battle_log, hero_name) {
+  turn <- cumsum(str_detect(battle_log, "^Turn ")) #counts turns
+
+  # Damage lines: "(HERO) uses (MOVE) on (ENEMY) for (NUMBER) damage."
+  is_hit <- str_detect(battle_log, " uses ") & str_detect(battle_log, " damage\\.$")
+
+  # Find critical hit lines; they follow attack lines
+  next_line <- c(battle_log[-1], "")
+  is_crit <- str_detect(next_line, "^Critical hit")
+
+  hit_lines <- battle_log[is_hit]
+  
+  tibble(
+    turn = turn[is_hit],
+    hero_attacked = startsWith(hit_lines, hero_name),  # TRUE if the hero landed the hit
+    damage = parse_number(str_extract(hit_lines, "\\d+ damage")),
+    crit = is_crit[is_hit]
+  )
+}
+
+# Lucky or unlucky?
+lucky <- function(critical_hits, hits) {
+  if (hits < 5) return("Insufficient sample size. Professor Sparks declines to comment.")
+
+  expected <- hits * 0.2
+  if (critical_hits >= expected) {
+    chance <- 1 - pbinom(critical_hits - 1, hits, 0.2)  # chance of this many or MORE
+  } else {
+    chance <- pbinom(critical_hits, hits, 0.2)  # chance of this many or FEWER
+  }
+  pct <- paste0(round(chance * 100), "%")
+
+  if (chance >= 0.25) {
+    "Expected; Right where the binomial distribution said it would be."
+  } else if (critical_hits >= expected) {
+    paste0("Lucky! Only a ", pct, " chance of critting this much.")
+  } else {
+    paste0("Unlucky :( Only a ", pct, " chance of critting this little. Not a skill issue, just variance.")
+  }
+}
+
 # ---------- UI ----------
 
 ui <- fluidPage(
